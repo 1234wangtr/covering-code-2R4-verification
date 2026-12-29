@@ -1,0 +1,12 @@
+11 x 12 P3 (none, one, both) 0 180 40, last-column checks 660, rejected 0
+11 x 12 P5 (none, one, both) 0 666 126, last-column checks 3960, rejected 0
+11 x 13 P3 (none, one, both) 0 189 97, last-column checks 858, rejected 0
+11 x 13 P5 (none, one, both) 13 750 524, last-column checks 6435, rejected 65
+11 x 3 P3 negative control, last-column checks 3, rejected 3
+11 x 12 end-to-end search control: prefix found in 58492 tasks, pool retained all 7 tail columns, valid 12-column array recovered (all 220 triples and 792 five-sets pass direct checks)
+13-column array checks, initial tasks 57238
+weight 2 tasks 4195 max vertices 160 nodes[5..13] 3628 121324 1140119 2064083 172437 26 0 0 0
+weight 3 tasks 25556 max vertices 219 nodes[5..13] 21868 972956 13467741 42402910 7263009 7281 6 0 0
+weight 4 tasks 25381 max vertices 249 nodes[5..13] 21580 1039121 18027877 98975869 44336142 66402 31 0 0
+weight 5 tasks 2106 max vertices 162 nodes[5..13] 1646 62105 884109 4732531 2833405 11196 0 0 0
+PASS: no 11 x 13 array satisfies P3 and P5.

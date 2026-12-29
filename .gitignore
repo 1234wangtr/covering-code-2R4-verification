@@ -1,0 +1,14 @@
+# Compiled binaries and build artifacts
+verify
+verify.exe
+*.o
+*.obj
+*.out
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+Thumbs.db
