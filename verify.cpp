@@ -11,6 +11,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <thread>
+#include <string>
 #include <vector>
 using namespace std;
 using I = uint64_t;
@@ -68,6 +69,53 @@ int classes(initializer_list<int> cols){
     return int((~covered&side[k][0])==0)+int((~covered&side[k][1])==0);
 }
 bool direct(initializer_list<int> cols){return classes(cols)>0;}
+
+
+// For widths 9 and 11 a parity extension is mandatory. Complementing
+// a column toggles the common row parity and the target parity together.
+// Puncturing the last bit leaves an unconstrained target of length k-1.
+// The deleted bit can be restored uniquely and the distance has parity R.
+bool punctured_cover(const Cols& a,int k,int radius){
+    int row[11]{};
+    for(int j=0;j<k-1;j++)for(int i=0;i<11;i++)
+        row[i]=2*row[i]+((a[j]>>i)&1);
+    for(int x=0;x<(1<<(k-1));x++){
+        int i=0;
+        while(i<11&&size_of(row[i]^x)>radius)++i;
+        if(i==11)return false;
+    }
+    return true;
+}
+
+// Direct set-cover search on Q_6. Translation puts one center at 0.
+// At each node branch on the first available center covering a chosen
+// uncovered target. Earlier branches may be excluded in the later ones.
+struct Six {
+    I ball6[64]{};
+    I visited=0;
+    Six(){
+        for(int x=0;x<64;x++)for(int y=0;y<64;y++)
+            if(size_of(x^y)<=1)ball6[x]|=I(1)<<y;
+    }
+    bool cover(I todo,I free_centers,int budget){
+        ++visited;
+        if(todo==0)return true;
+        if(popcount(todo)>7*budget)return false;
+        int fewest=8; I choices=0;
+        for(I unseen=todo;unseen;unseen&=unseen-1){
+            I b=ball6[countr_zero(unseen)]&free_centers;
+            int n=popcount(b);
+            if(n<fewest){fewest=n;choices=b;if(n<=1)break;}
+        }
+        for(;choices;choices&=choices-1){
+            int center=countr_zero(choices);
+            free_centers &= ~(I(1)<<center);
+            if(cover(todo&~ball6[center],free_centers,budget-1))return true;
+        }
+        return false;
+    }
+    bool possible(int k){return cover(~ball6[0],~I(1),k-1);}
+};
 
 struct Job{Cols a;vector<int> tail;};
 // Keep the least sequence under the column key and row permutations
@@ -131,6 +179,7 @@ template<int B> struct Graph{
     int target_cols;
     Cols* found;
     bool found_ok=false;
+    int index_of[2048]{};
     // After fixing two or four columns, a target needs the next bit
     // precisely when its distance to the closest row is 0 or 1, respectively.
     bool triple(int x,int y,S& pool,int need){
@@ -174,6 +223,23 @@ template<int B> struct Graph{
     // omitting it. No coloring, no subgraph isomorphism test.
     void branch(S pool,int k){
         total.nodes[k]++;
+        // The XOR of all columns must be 0 or M. At a one-column
+        // deficit only the unique light orientation can occur.
+        // This shortcut deliberately permits extra arrays: no P3/P5
+        // test involving this last mask is needed to reject the cover.
+        if((target_cols==9||target_cols==11)&&k==target_cols-1){
+            int z=0;
+            for(int j=0;j<k;j++)z^=a[j];
+            if(size_of(z)>5)z^=M;
+            int v=index_of[z];
+            if(v<0||!(pool.w[v/64]&(I(1)<<(v%64))))return;
+            a[k]=z;
+            total.nodes[k+1]++;
+            if(punctured_cover(a,k+1,(target_cols-5)/2))
+                throw logic_error("unexpected small-radius parity cover");
+            return;
+        }
+
         if(k==target_cols){
             if(found){*found=a;found_ok=true;return;}
             throw logic_error("13 columns found");
@@ -202,6 +268,10 @@ template<int B> struct Graph{
         require(target_cols>=6&&target_cols<=13,"invalid target width");
         int n=t.size();
         require(n<=B*64,"local graph overflow");
+        if(target==9||target==11){
+            fill(index_of,index_of+2048,-1);
+            for(int j=0;j<n;j++)index_of[t[j]]=j;
+        }
         yes[0]=no[0]=S{};
         for(int j=0;j<11;j++){
             S one{},zero{};
@@ -379,7 +449,38 @@ void positive_search_control(const vector<int>& available){
           "(all "<<triples<<" triples and "<<fives<<" five-sets pass direct checks)"<<endl;
 }
 
-int main(){
+
+void check_bases(const vector<int>& available){
+    // At radius zero a word covers only itself.
+    require((1<<4)>11,"Q4 size");
+    cout<<"R=0: 16 targets, at most 11 covered"<<endl;
+    Six small;
+    require(small.possible(12),"Q6 positive control failed");
+    small.visited=0;
+    require(!small.possible(11),"unexpected 11-center cover of Q6");
+    cout<<"R=1: 12-center control accepted, 11 excluded, nodes "<<small.visited<<endl;
+    for(int width:{9,11}){
+        vector<Job> jobs;
+        first({},0,{M},available,width,jobs);
+        cout<<"width "<<width<<" prefixes "<<jobs.size()<<endl;
+        vector<Count> counts(jobs.size());
+        atomic<size_t> at{0};
+        auto worker=[&]{
+            for(size_t j=at++;j<jobs.size();j=at++)run_job(jobs[j],counts[j],width);
+        };
+        thread one(worker),two(worker),three(worker);
+        worker();one.join();two.join();three.join();
+        Count c{};
+        for(const auto& part:counts)c.merge(part);
+        require(c.jobs==jobs.size()&&c.jobs>0,"incomplete base run");
+        cout<<"R="<<(width-5)/2<<": nodes[5.."<<width<<"]";
+        for(int k=5;k<=width;k++)cout<<" "<<c.nodes[k];
+        cout<<", no parity cover"<<endl;
+    }
+    cout<<"PASS: base cases 0 through 3."<<endl;
+}
+
+int main(int argc,char** argv){
     setup();
     control({7,11,51,92,403,707,849,866,1234,1249,1347,1555},
             {0,180,40},{0,666,126});
@@ -388,6 +489,10 @@ int main(){
     negative_triple();
     vector<int> available;
     for(int x=0;x<=M;x++)if(size_of(x)>=2&&size_of(x)<=5)available.push_back(x);
+    if(argc==2 && string(argv[1])=="--bases"){
+        check_bases(available);return 0;
+    }
+    require(argc==1,"usage: verify [--bases]");
     positive_search_control(available);
     vector<Job> jobs;
     first({},0,{M},available,13,jobs);

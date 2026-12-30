@@ -1,0 +1,12 @@
+11 x 12 P3 (none, one, both) 0 180 40, last-column checks 660, rejected 0
+11 x 12 P5 (none, one, both) 0 666 126, last-column checks 3960, rejected 0
+11 x 13 P3 (none, one, both) 0 189 97, last-column checks 858, rejected 0
+11 x 13 P5 (none, one, both) 13 750 524, last-column checks 6435, rejected 65
+11 x 3 P3 negative control, last-column checks 3, rejected 3
+R=0: 16 targets, at most 11 covered
+R=1: 12-center control accepted, 11 excluded, nodes 261453
+width 9 prefixes 62396
+R=2: nodes[5..9] 58246 2538494 47843859 405064342 1816285, no parity cover
+width 11 prefixes 59754
+R=3: nodes[5..11] 52991 2369764 40832292 263601145 444498889 67217410 62231, no parity cover
+PASS: base cases 0 through 3.
